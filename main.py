@@ -9,388 +9,462 @@ import os
 import datetime
 import uuid
 import logging
-import hashlib
 import pandas as pd
 from pptx import Presentation
 from huggingface_hub import InferenceClient
-from services.rag_controller import get_context_with_strategy
 
-# Setup logging for debugging
+# Setup logging
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
-# --- 1. CONFIGURATION & PREMIUM STYLING ---
-st.set_page_config(page_title="FRIDAY", page_icon="⚡", layout="wide")
+# --- 1. CONFIGURATION & INDUSTRIAL CLARITY DESIGN SYSTEM ---
+st.set_page_config(page_title="TONY", page_icon="🔧", layout="wide")
 
 st.markdown("""
 <style>
-    /* ============================================
-       FRIDAY - Premium Design System v3.0
-       ============================================ */
-    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
+    /* ============================================
+       TONY — Industrial Clarity Design System
+       ============================================ */
     :root {
-        --primary: #1A3C34;
-        --primary-light: #2A5248;
-        --background: #F9F9F7;
-        --sidebar-bg: #F0F0EE;
-        --text-primary: #1A3C34;
-        --text-secondary: #5C6F68;
-        --white: #FFFFFF;
-        --border: #E6E6E3;
+        --slate-core: #0F172A;
+        --graphite: #334155;
+        --electric-cyan: #06B6D4;
+        --safety-amber: #F59E0B;
+        --ghost-white: #F8FAFC;
+        --slate-700: #1E293B;
+        --slate-600: #475569;
+        --slate-500: #64748B;
+        --border: rgba(248, 250, 252, 0.08);
+        --border-hover: rgba(6, 182, 212, 0.3);
+        --cyan-glow: 0 0 20px rgba(6, 182, 212, 0.15);
     }
 
-    /* Global Reset & Typography */
-    html, body, [class*="css"] {
-        font-family: 'Inter', sans-serif;
-        color: var(--text-primary);
-        background-color: var(--background);
-    }
-    
-    h1, h2, h3, h4, h5, h6, .playfair {
-        font-family: 'Playfair Display', serif !important;
-        color: var(--text-primary) !important;
-    }
-
-    /* Streamlit App Container */
+    /* Global */
     .stApp {
-        background-color: var(--background);
+        background-color: var(--slate-core) !important;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        color: var(--ghost-white);
     }
 
-    /* ============================================
-       SIDEBAR
-       ============================================ */
-    [data-testid="stSidebar"] {
-        background-color: var(--sidebar-bg);
-        border-right: 1px solid rgba(26, 60, 52, 0.06);
+    h1, h2, h3, h4, h5, h6 {
+        font-family: 'Inter', sans-serif !important;
+        color: var(--ghost-white) !important;
+        font-weight: 700;
     }
-    
+
+    p, span, label, div {
+        font-family: 'Inter', sans-serif;
+    }
+
+    /* Sidebar */
+    [data-testid="stSidebar"] {
+        background-color: var(--graphite) !important;
+        border-right: 1px solid var(--border);
+    }
+
     [data-testid="stSidebar"] hr {
-        margin: 24px 0;
-        border-color: rgba(26, 60, 52, 0.1) !important;
+        margin: 20px 0;
+        border-color: rgba(248, 250, 252, 0.08) !important;
+    }
+
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] span,
+    [data-testid="stSidebar"] label {
+        color: var(--ghost-white) !important;
     }
 
     /* Sidebar Buttons */
     [data-testid="stSidebar"] .stButton > button {
         background-color: transparent;
-        color: var(--text-secondary);
+        color: var(--slate-500);
         border: none;
         text-align: left;
         padding-left: 12px;
         font-weight: 500;
+        font-family: 'Inter', sans-serif;
         transition: all 0.2s ease;
-        justify-content: flex-start;
     }
-    
+
     [data-testid="stSidebar"] .stButton > button:hover {
-        color: var(--primary);
-        background-color: rgba(26, 60, 52, 0.04);
-        transform: translateX(4px);
+        background-color: rgba(6, 182, 212, 0.08);
+        color: var(--electric-cyan);
     }
 
-    /* Selected state for Sidebar Buttons handled by 'type="primary"' in Python 
-       but let's override the primary style to fit the theme */
     [data-testid="stSidebar"] .stButton > button[kind="primary"] {
-        background-color: var(--primary) !important;
-        color: var(--white) !important;
-        box-shadow: 0 4px 12px rgba(26, 60, 52, 0.15);
-        border-radius: 8px;
+        background-color: rgba(6, 182, 212, 0.12);
+        color: var(--electric-cyan) !important;
+        font-weight: 600;
     }
 
-    /* ============================================
-       MAIN CONTENT & CHAT
-       ============================================ */
-    
     /* Input Fields */
-    .stTextInput > div > div > input, 
+    .stTextInput > div > div > input,
+    .stTextArea textarea,
+    .stSelectbox > div > div,
     .stChatInput > div > div > textarea {
-        background-color: var(--white);
-        border: 1px solid var(--border);
+        background-color: var(--slate-700) !important;
+        border: 1px solid var(--border) !important;
         border-radius: 12px;
-        color: var(--text-primary);
-        box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+        color: var(--ghost-white) !important;
+        font-family: 'Inter', sans-serif;
     }
-    
+
     .stTextInput > div > div > input:focus,
+    .stTextArea textarea:focus,
     .stChatInput > div > div > textarea:focus {
-        border-color: var(--primary);
-        box-shadow: 0 0 0 2px rgba(26, 60, 52, 0.1);
+        border-color: var(--electric-cyan) !important;
+        box-shadow: var(--cyan-glow) !important;
+    }
+
+    /* Chat Input — Hero Search Bar */
+    .stChatInput {
+        border-radius: 16px !important;
+    }
+
+    .stChatInput > div {
+        background: var(--slate-700) !important;
+        border: 1px solid var(--border) !important;
+        border-radius: 16px !important;
+        transition: all 0.3s ease;
+    }
+
+    .stChatInput > div:focus-within {
+        border-color: var(--electric-cyan) !important;
+        box-shadow: 0 0 30px rgba(6, 182, 212, 0.2), 0 0 60px rgba(6, 182, 212, 0.05) !important;
+    }
+
+    .stChatInput > div > div > textarea {
+        font-size: 16px !important;
+        padding: 14px 18px !important;
     }
 
     /* Chat Messages */
     [data-testid="stChatMessage"] {
         background-color: transparent;
-        gap: 1.5rem;
+        border: none;
+        padding: 16px 0;
     }
 
-    /* User Message */
-    [data-testid="stChatMessage"][data-testid="user"] {
-        background-color: transparent; 
+    [data-testid="stChatMessage"] p,
+    [data-testid="stChatMessage"] li,
+    [data-testid="stChatMessage"] span {
+        color: var(--ghost-white) !important;
     }
-    
-    /* Assistant Message */
-    [data-testid="stChatMessage"][data-testid="assistant"] {
+
+    /* Code blocks in chat — JetBrains Mono */
+    [data-testid="stChatMessage"] code,
+    [data-testid="stChatMessage"] pre {
+        font-family: 'JetBrains Mono', monospace !important;
+        background-color: var(--slate-700) !important;
+        color: var(--electric-cyan) !important;
+        border-radius: 8px;
+        padding: 2px 6px;
+        font-size: 13px;
+    }
+
+    [data-testid="stChatMessage"] pre {
+        padding: 16px !important;
+        border: 1px solid var(--border);
+    }
+
+    /* Buttons */
+    .stButton > button {
+        font-family: 'Inter', sans-serif;
+        font-weight: 600;
+        border-radius: 10px;
+        transition: all 0.2s ease;
+    }
+
+    .stButton > button[kind="primary"] {
+        background-color: var(--electric-cyan) !important;
+        color: var(--slate-core) !important;
+        border: none;
+        font-weight: 700;
+    }
+
+    .stButton > button[kind="primary"]:hover {
+        background-color: #0891B2 !important;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
+    }
+
+    .stButton > button[kind="secondary"] {
         background-color: transparent;
+        color: var(--ghost-white) !important;
+        border: 1px solid var(--border);
     }
 
-    /* Avatars */
-    div[data-testid="stChatMessage"] div[data-testid="stColorBlock"],
-    [data-testid="chatAvatarIcon-user"], 
-    [data-testid="chatAvatarIcon-assistant"] {
-        background-color: var(--primary) !important;
-        border-radius: 50%;
-        color: white !important;
-    }
-    
-    div[data-testid="stChatMessage"] img[data-testid="stChatAvatar"] {
-        border-radius: 50%;
-        border: 2px solid var(--primary);
+    .stButton > button[kind="secondary"]:hover {
+        border-color: var(--electric-cyan);
+        color: var(--electric-cyan) !important;
     }
 
-    /* ============================================
-       FILE LIST & ICONS
-       ============================================ */
-    .file-list-card {
-        background: var(--white);
+    /* File uploader */
+    [data-testid="stFileUploader"] {
+        background-color: var(--slate-700);
+        border: 2px dashed rgba(6, 182, 212, 0.2);
         border-radius: 12px;
         padding: 16px;
-        margin-bottom: 12px;
+    }
+
+    [data-testid="stFileUploader"]:hover {
+        border-color: var(--electric-cyan);
+    }
+
+    [data-testid="stFileUploader"] p,
+    [data-testid="stFileUploader"] span,
+    [data-testid="stFileUploader"] small {
+        color: var(--slate-500) !important;
+    }
+
+    /* Tabs */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background: transparent;
+    }
+
+    .stTabs [data-baseweb="tab"] {
+        background-color: var(--slate-700);
+        border-radius: 10px;
+        color: var(--slate-500);
+        font-family: 'Inter', sans-serif;
+        font-weight: 500;
         border: 1px solid var(--border);
-        box-shadow: 0 2px 6px rgba(0,0,0,0.02);
     }
 
-    /* Center align control buttons - targeting the Documents page columns */
-    /* This targets buttons inside the columns used for the file list */
-    [data-testid="stVerticalBlock"] [data-testid="column"] button {
-        margin: 0 auto;
-        display: block;
+    .stTabs [aria-selected="true"] {
+        background-color: rgba(6, 182, 212, 0.12) !important;
+        color: var(--electric-cyan) !important;
+        border-color: var(--electric-cyan) !important;
     }
 
-    /* Status Dot */
-    .status-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background-color: var(--primary);
+    /* Progress bar */
+    [data-testid="stProgressBar"] > div > div > div > div {
+        background-color: var(--electric-cyan) !important;
     }
 
-    /* ============================================
-       ANIMATIONS
-       ============================================ */
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    
-    .element-container, .stChatMessage {
-        animation: fadeIn 0.4s ease-out;
+    /* Shimmer Loading Animation */
+    @keyframes shimmer {
+        0% { background-position: -200px 0; }
+        100% { background-position: calc(200px + 100%) 0; }
     }
 
-    .logo-animated {
-        animation: fadeIn 1s ease-out;
+    .shimmer-loader {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 20px 0;
     }
 
-    /* Thinking Spinner */
-    .thinking-spinner { display: flex; gap: 6px; padding: 12px 0; align-items: center; }
-    .thinking-spinner span:not(.thinking-text) {
-        width: 6px; height: 6px; background: var(--primary);
-        border-radius: 50%; opacity: 0.6;
-        animation: pulse 1.4s infinite ease-in-out;
+    .shimmer-line {
+        height: 14px;
+        border-radius: 6px;
+        background: linear-gradient(90deg, var(--graphite) 0%, var(--slate-700) 50%, var(--graphite) 100%);
+        background-size: 200px 100%;
+        animation: shimmer 1.5s ease-in-out infinite;
     }
-    .thinking-spinner span:nth-child(1) { animation-delay: -0.32s; }
-    .thinking-spinner span:nth-child(2) { animation-delay: -0.16s; }
-    @keyframes pulse { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
-    
-    /* Scrollbar */
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #D2D2D7; border-radius: 10px; }
-    ::-webkit-scrollbar-thumb:hover { background: #86868B; }
 
-    /* Source Citation Styles */
-    .sources-section {
+    .shimmer-line.short { width: 60%; }
+    .shimmer-line.medium { width: 80%; }
+    .shimmer-line.long { width: 95%; }
+
+    /* Source Cards */
+    .source-card {
+        background: var(--slate-700);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin-top: 8px;
+        transition: all 0.2s ease;
+    }
+
+    .source-card:hover {
+        border-color: var(--electric-cyan);
+        box-shadow: var(--cyan-glow);
+    }
+
+    .source-card .source-label {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        color: var(--electric-cyan);
+        font-weight: 500;
+    }
+
+    .source-card .source-title {
+        font-size: 13px;
+        color: var(--ghost-white);
+        font-weight: 500;
+        margin-top: 4px;
+    }
+
+    .sources-wrapper {
         margin-top: 16px;
         padding: 12px 16px;
-        background: rgba(26, 60, 52, 0.03);
+        background: rgba(6, 182, 212, 0.04);
         border-radius: 12px;
-        border: 1px solid rgba(26, 60, 52, 0.08);
+        border: 1px solid rgba(6, 182, 212, 0.08);
     }
-    
-    .sources-section details {
-        cursor: pointer;
-    }
-    
-    .sources-section summary {
+
+    .sources-wrapper details summary {
         font-size: 13px;
         font-weight: 500;
-        color: #5C6F68;
+        color: var(--slate-500);
+        cursor: pointer;
         list-style: none;
         display: flex;
         align-items: center;
         gap: 8px;
     }
-    
-    .sources-section summary::-webkit-details-marker { display: none; }
-    
-    .sources-section summary::before {
+
+    .sources-wrapper details summary::-webkit-details-marker { display: none; }
+
+    .sources-wrapper details summary::before {
         content: '▶';
         font-size: 10px;
         transition: transform 0.2s ease;
+        color: var(--electric-cyan);
     }
-    
-    .sources-section details[open] summary::before {
+
+    .sources-wrapper details[open] summary::before {
         transform: rotate(90deg);
     }
-    
-    .sources-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 12px;
-        padding-left: 18px;
-    }
-    
+
     .source-pill {
-        padding: 6px 12px;
-        border-radius: 16px;
-        font-size: 12px;
-        font-weight: 500;
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        padding: 5px 12px;
+        border-radius: 16px;
+        font-size: 12px;
+        font-weight: 500;
+        font-family: 'JetBrains Mono', monospace;
+        background: rgba(6, 182, 212, 0.08);
+        color: var(--electric-cyan);
+        border: 1px solid rgba(6, 182, 212, 0.15);
+        margin: 4px;
     }
-    
-    .legal-source-pill {
-        background-color: rgba(16, 124, 65, 0.10);
-        color: #0d6b3a;
-        border: 1px solid rgba(16, 124, 65, 0.18);
-    }
-    
-    .sector-source-pill {
-        background-color: rgba(217, 119, 6, 0.10);
-        color: #92400e;
-        border: 1px solid rgba(217, 119, 6, 0.18);
-    }
-    
-    .company-source-pill {
-        background-color: rgba(37, 99, 235, 0.08);
-        color: #1e40af;
-        border: 1px solid rgba(37, 99, 235, 0.15);
-    }
-    
-    .source-group-header {
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        margin-bottom: 6px;
-        margin-top: 8px;
-    }
-    
-    .source-group-header.legal { color: #0d6b3a; }
-    .source-group-header.sector { color: #92400e; }
-    .source-group-header.company { color: #1e40af; }
-    
+
     .no-sources {
         font-size: 13px;
-        color: #86868B;
+        color: var(--slate-500);
         font-style: italic;
-        display: flex;
-        align-items: center;
-        gap: 8px;
     }
-    
-    .single-source {
+
+    /* Confidence Badge */
+    .confidence-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 16px;
+        font-size: 11px;
+        font-weight: 600;
+        font-family: 'JetBrains Mono', monospace;
+        margin-top: 8px;
+    }
+
+    .confidence-high {
+        background: rgba(34, 197, 94, 0.1);
+        color: #22C55E;
+        border: 1px solid rgba(34, 197, 94, 0.2);
+    }
+
+    .confidence-medium {
+        background: rgba(245, 158, 11, 0.1);
+        color: var(--safety-amber);
+        border: 1px solid rgba(245, 158, 11, 0.2);
+    }
+
+    .confidence-low {
+        background: rgba(239, 68, 68, 0.1);
+        color: #EF4444;
+        border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+
+    /* Photo upload in chat */
+    .photo-upload-zone {
+        background: var(--slate-700);
+        border: 1px dashed rgba(6, 182, 212, 0.2);
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 8px;
         font-size: 13px;
-        color: #5C6F68;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    
-    .single-source .source-name {
-        font-weight: 500;
-        color: #1A3C34;
+        color: var(--slate-500);
     }
 
-    .onboarding-shell {
-        background: linear-gradient(135deg, #ffffff 0%, #f5f7f4 100%);
-        border: 1px solid rgba(26, 60, 52, 0.1);
-        border-radius: 18px;
-        padding: 28px;
-        box-shadow: 0 18px 50px rgba(26, 60, 52, 0.08);
-        margin-bottom: 18px;
-    }
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--slate-600); border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--slate-500); }
 
-    .onboarding-title {
-        font-family: 'Playfair Display', serif;
-        font-size: 42px;
-        line-height: 1.1;
-        margin: 0 0 10px 0;
-    }
-
-    .onboarding-subtitle {
-        color: #5c6f68;
-        margin-bottom: 20px;
-    }
-
-    .legal-upload-card {
-        background: #ffffff;
-        border: 1px solid rgba(26, 60, 52, 0.12);
-        border-radius: 14px;
-        padding: 18px;
-        margin-bottom: 16px;
-    }
-
-    @keyframes softFloatIn {
+    /* Animations */
+    @keyframes fadeIn {
         from { opacity: 0; transform: translateY(10px); }
         to { opacity: 1; transform: translateY(0); }
     }
 
-    .animated-panel {
-        animation: softFloatIn 0.35s ease-out;
+    .element-container, .stChatMessage {
+        animation: fadeIn 0.3s ease-out;
     }
 
-    .onboarding-step-card {
-        background: #ffffff;
-        border: 1px solid rgba(26, 60, 52, 0.10);
-        border-radius: 14px;
-        padding: 18px;
-        box-shadow: 0 8px 24px rgba(26, 60, 52, 0.06);
-        transition: transform 0.25s ease, box-shadow 0.25s ease;
+    /* Info/Warning/Error */
+    .stAlert {
+        border-radius: 10px !important;
     }
 
-    .onboarding-step-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 28px rgba(26, 60, 52, 0.09);
+    /* Greeting */
+    .greeting-title {
+        font-family: 'Inter', sans-serif;
+        font-size: 48px;
+        font-weight: 800;
+        color: var(--ghost-white) !important;
+        letter-spacing: -1.5px;
+        margin-bottom: 8px;
     }
 
-    .stButton > button {
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    .greeting-subtitle {
+        font-size: 18px;
+        color: var(--slate-500) !important;
+        font-weight: 400;
     }
 
-    .stButton > button:hover {
-        transform: translateY(-1px);
+    /* Login page */
+    .login-logo {
+        font-family: 'Inter', sans-serif;
+        font-size: 80px;
+        font-weight: 800;
+        color: var(--electric-cyan);
+        letter-spacing: -2px;
     }
 
-    [data-testid="stProgressBar"] > div > div > div > div {
-        transition: width 0.35s ease;
+    .login-subtitle {
+        font-size: 20px;
+        color: var(--slate-500);
+        font-weight: 400;
+        line-height: 1.6;
     }
 
+    /* Expander styling */
+    .streamlit-expanderHeader {
+        background-color: var(--slate-700) !important;
+        border-radius: 10px;
+        color: var(--ghost-white) !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
 
 # --- SECRETS HANDLING ---
 def get_secret(key_name):
-    """Get secret from environment or Streamlit secrets with validation."""
+    """Get secret from environment or Streamlit secrets."""
     if not key_name or not isinstance(key_name, str):
         return None
-    
-    # Try environment variable first
     if key_name in os.environ:
         value = os.environ[key_name]
         if isinstance(value, str) and value.strip():
             return value.strip()
-    
-    # Try Streamlit secrets
     try:
         if key_name in st.secrets:
             value = st.secrets[key_name]
@@ -398,24 +472,22 @@ def get_secret(key_name):
                 return value.strip()
     except Exception as e:
         logger.warning(f"Error accessing Streamlit secrets for {key_name}: {e}")
-    
     return None
 
 SUPABASE_URL = get_secret("SUPABASE_URL")
 SUPABASE_KEY = get_secret("SUPABASE_KEY")
-FIXED_GROQ_KEY = get_secret("FIXED_GROQ_KEY")
+GROQ_API_KEY = get_secret("GROQ_API_KEY")
 HF_API_KEY = get_secret("HF_API_KEY")
 
-# Validate API keys are strings and not empty
 api_keys_valid = all([
     isinstance(SUPABASE_URL, str) and SUPABASE_URL.strip(),
     isinstance(SUPABASE_KEY, str) and SUPABASE_KEY.strip(),
-    isinstance(FIXED_GROQ_KEY, str) and FIXED_GROQ_KEY.strip(),
+    isinstance(GROQ_API_KEY, str) and GROQ_API_KEY.strip(),
     isinstance(HF_API_KEY, str) and HF_API_KEY.strip()
 ])
 
 if not api_keys_valid:
-    st.error("❌ Missing or invalid API Keys. Please check your Secrets or Environment Variables.")
+    st.error("❌ Missing or invalid API Keys. Check `.streamlit/secrets.toml`.")
     st.stop()
 
 # --- 2. STATE ---
@@ -423,8 +495,6 @@ if "authenticated" not in st.session_state: st.session_state.authenticated = Fal
 if "company_id" not in st.session_state: st.session_state.company_id = None
 if "current_chat_id" not in st.session_state: st.session_state.current_chat_id = None
 if "view" not in st.session_state: st.session_state.view = "chat"
-if "onboarding_required" not in st.session_state: st.session_state.onboarding_required = False
-if "onboarding_step" not in st.session_state: st.session_state.onboarding_step = 1
 
 @st.cache_resource
 def init_supabase():
@@ -443,8 +513,7 @@ def get_embeddings_batch(texts):
     client = InferenceClient(token=HF_API_KEY)
     clean_texts = [t.replace("\n", " ").strip() for t in texts]
     backoff_times = [2, 4, 8, 16]
-    
-    # Rate limit to prevent 429 errors
+
     hf_limiter = get_huggingface_limiter()
     hf_limiter.wait_if_needed()
 
@@ -460,19 +529,15 @@ def get_embeddings_batch(texts):
 def sanitize_filename(filename):
     if not filename or not isinstance(filename, str):
         return "unknown_file"
-    # Limit filename length to prevent path traversal
     name = filename[:100].replace(" ", "_")
-    # Remove path traversal attempts and dangerous characters
     name = re.sub(r'[/\\:*?"<>|]', '', name)
-    name = re.sub(r'\.\.', '', name)  # Remove directory traversal
+    name = re.sub(r'\.\.', '', name)
     name = re.sub(r'[^a-zA-Z0-9._-]', '', name)
-    # Ensure filename doesn't start with a dot (hidden files)
     if name.startswith('.'):
         name = 'file_' + name[1:] if len(name) > 1 else 'file'
     return name or "unknown_file"
 
 def normalize_query(query):
-    """Normalize query but keep original intent."""
     return query.strip().lower()
 
 def extract_text_from_pdf(file):
@@ -497,7 +562,6 @@ def extract_text_from_pdf(file):
     return text
 
 def extract_text_from_excel(file) -> str:
-    """Extract text from .xlsx files using pandas."""
     try:
         file.seek(0)
         dfs = pd.read_excel(file, sheet_name=None, engine='openpyxl')
@@ -512,7 +576,6 @@ def extract_text_from_excel(file) -> str:
         return ""
 
 def extract_text_from_pptx(file) -> str:
-    """Extract text from .pptx files slides."""
     try:
         file.seek(0)
         prs = Presentation(file)
@@ -529,7 +592,6 @@ def extract_text_from_pptx(file) -> str:
         return ""
 
 def extract_file_metadata(file) -> dict:
-    """Extract metadata from file properties."""
     meta = {"title": file.name, "created_date": None, "author": None}
     try:
         file.seek(0)
@@ -555,7 +617,6 @@ def extract_file_metadata(file) -> dict:
     return meta
 
 def extract_text_and_metadata(file):
-    """Extract text/metadata from supported file types and return (text, metadata, ext)."""
     text = ""
     file_metadata = {"title": sanitize_filename(file.name)}
     ext = file.name.lower().split('.')[-1]
@@ -576,18 +637,13 @@ def extract_text_and_metadata(file):
     return text, file_metadata, ext
 
 def get_mime_type_for_extension(ext: str) -> str:
-    if ext == "pdf":
-        return "application/pdf"
-    if ext == "docx":
-        return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    if ext == "xlsx":
-        return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    if ext == "pptx":
-        return "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    if ext == "pdf": return "application/pdf"
+    if ext == "docx": return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    if ext == "xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    if ext == "pptx": return "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     return "application/octet-stream"
 
 def recursive_chunk_text(text: str, chunk_size: int = 800, overlap: int = 150) -> list:
-    """Recursive Character Splitter for semantic preservation."""
     if not text: return []
     paragraphs = text.split("\n\n")
     chunks = []
@@ -608,9 +664,6 @@ def recursive_chunk_text(text: str, chunk_size: int = 800, overlap: int = 150) -
     if current_chunk.strip(): chunks.append(current_chunk.strip())
     return chunks
 
-# Legacy alias
-def smart_chunking(text, chunk_size=500, overlap=100):
-    return recursive_chunk_text(text, chunk_size, overlap)
 
 # --- DATABASE OPERATIONS ---
 
@@ -618,12 +671,9 @@ def register_document(filename, company_id, metadata=None):
     try:
         doc_data = {"company_id": company_id, "filename": filename, "is_active": True}
         if metadata:
-            if metadata.get("title"):
-                doc_data["title"] = metadata.get("title")
-            if metadata.get("author"):
-                doc_data["author"] = metadata.get("author")
-        result = supabase.table("documents").insert(doc_data).execute()
-        logger.info(f"Document registered: {filename}, result: {result.data}")
+            if metadata.get("title"): doc_data["title"] = metadata.get("title")
+            if metadata.get("author"): doc_data["author"] = metadata.get("author")
+        supabase.table("documents").insert(doc_data).execute()
         return True
     except Exception as e:
         logger.error(f"Failed to register document {filename}: {e}")
@@ -638,49 +688,31 @@ def check_if_document_exists(filename, company_id):
 def get_all_documents(company_id):
     try:
         result = supabase.table("documents").select("*").eq("company_id", company_id).order('is_active', desc=True).order('created_at', desc=True).execute()
-        logger.info(f"Fetched {len(result.data)} documents for company {company_id}")
         return result.data
     except Exception as e:
         logger.error(f"Failed to fetch documents: {e}")
         return []
 
 def get_chunk_counts(company_id):
-    """Get the number of chunks stored for each document in a company.
-    
-    Strategy: Query chunks by filename (ASCII) to avoid emoji encoding issues.
-    We get the list of document filenames from the documents table and check each one.
-    """
     if not company_id or not isinstance(company_id, str):
-        logger.error("Invalid company_id provided to get_chunk_counts")
         return {}
-    
     try:
-        # First get the list of filenames we need to check
         docs = supabase.table("documents").select("filename").eq("company_id", company_id).execute()
         if not docs or not docs.data:
             return {}
-        
         filenames = [doc['filename'] for doc in docs.data if isinstance(doc, dict) and 'filename' in doc]
-        
         chunk_counts = {}
         for filename in filenames:
             if not filename or not isinstance(filename, str):
                 continue
-            # Query chunks by filename (ASCII) - no emoji encoding issues
             result = supabase.table("document_chunks").select("id", count="exact").eq(
                 "metadata->>filename", filename
             ).execute()
             chunk_counts[filename] = result.count if hasattr(result, 'count') and result.count else 0
-        
-        logger.info(f"Chunk counts for {company_id}: {chunk_counts}")
         return chunk_counts
     except Exception as e:
         logger.error(f"Failed to get chunk counts: {e}")
         return {}
-
-
-
-
 
 def toggle_document_status(filename, company_id, current_status):
     try:
@@ -697,282 +729,70 @@ def delete_document(filename, company_id):
         return True
     except: return False
 
-COMPANY_PROFILE_FILENAME = "__company_profile__.md"
-REQUIRED_PROFILE_FIELDS = [
-    "company_name",
-    "sector",
-    "joint_committee",
-    "operations",
-    "headquarters",
-    "countries",
-    "employees_total",
-    "employees_belgium",
-    "contract_types",
-    "weekly_hours",
-    "existing_policies",
-    "priorities",
-]
-
-def company_profile_exists(company_id):
-    return check_if_document_exists(COMPANY_PROFILE_FILENAME, company_id)
-
-def get_company_profile_snapshot(company_id):
-    """Read the indexed profile back from document chunks and parse key/value pairs."""
-    try:
-        result = supabase.table("document_chunks").select("content").eq(
-            "metadata->>company_id", company_id
-        ).eq(
-            "metadata->>filename", COMPANY_PROFILE_FILENAME
-        ).execute()
-        if not result.data:
-            return {}
-
-        combined = "\n".join([(row.get("content") or "") for row in result.data if isinstance(row, dict)])
-        snapshot = {}
-        for line in combined.splitlines():
-            if ":" not in line:
-                continue
-            key, value = line.split(":", 1)
-            normalized = key.strip().lower().replace(" ", "_").replace("(", "").replace(")", "").replace("/", "_")
-            snapshot[normalized] = value.strip()
-        return snapshot
-    except Exception as e:
-        logger.warning(f"Could not fetch company profile snapshot: {e}")
-        return {}
-
-def compute_profile_completion(profile_snapshot):
-    if not profile_snapshot:
-        return 0.0
-    completed = 0
-    for field in REQUIRED_PROFILE_FIELDS:
-        value = profile_snapshot.get(field, "")
-        if isinstance(value, str) and value.strip():
-            completed += 1
-    return completed / len(REQUIRED_PROFILE_FIELDS)
-
-def index_company_profile(company_id, profile):
-    """Store structured company profile as an indexed internal document."""
-    try:
-        if check_if_document_exists(COMPANY_PROFILE_FILENAME, company_id):
-            delete_document(COMPANY_PROFILE_FILENAME, company_id)
-
-        profile_lines = [
-            "# Company Profile",
-            f"Company Name: {profile.get('company_name', '')}",
-            f"Sector: {profile.get('sector', '')}",
-            f"Joint Committee (PC): {profile.get('joint_committee', '')}",
-            f"Primary Operations: {profile.get('operations', '')}",
-            f"Industry Cluster: {profile.get('industry_cluster', '')}",
-            f"Headquarters: {profile.get('headquarters', '')}",
-            f"Countries of Operation: {profile.get('countries', '')}",
-            f"Preferred Language: {profile.get('language', '')}",
-            "",
-            "## Workforce",
-            f"Total Employees: {profile.get('employees_total', '')}",
-            f"Employees in Belgium: {profile.get('employees_belgium', '')}",
-            f"Contract Types: {profile.get('contract_types', '')}",
-            f"Union Delegation Present: {profile.get('union_presence', '')}",
-            "",
-            "## Working Conditions",
-            f"Standard Weekly Hours: {profile.get('weekly_hours', '')}",
-            f"Shift/Night/Weekend Work: {profile.get('shift_work', '')}",
-            f"Remote Work Policy: {profile.get('remote_policy', '')}",
-            f"Payroll Frequency: {profile.get('payroll_frequency', '')}",
-            "",
-            "## Policies & Context",
-            f"Current HR Policies Summary: {profile.get('existing_policies', '')}",
-            f"Top HR Compliance Priorities: {profile.get('priorities', '')}",
-            f"Open Legal Questions: {profile.get('open_questions', '')}",
-            "",
-            "## Industry Specific",
-            f"Industry Specific Details: {profile.get('industry_specific_details', '')}",
-        ]
-        profile_text = "\n".join(profile_lines).strip()
-        chunks = recursive_chunk_text(profile_text, chunk_size=700, overlap=100)
-        if not chunks:
-            return False
-
-        stored = 0
-        for i in range(0, len(chunks), 20):
-            batch = chunks[i:i+20]
-            vectors = get_embeddings_batch(batch)
-            if not vectors:
-                continue
-            payload = []
-            for j, vec in enumerate(vectors):
-                if isinstance(vec, list) and len(vec) > 300:
-                    payload.append({
-                        "content": batch[j],
-                        "metadata": {
-                            "company_id": company_id,
-                            "filename": COMPANY_PROFILE_FILENAME,
-                            "is_active": True,
-                            "title": "Company Profile",
-                            "author": profile.get("company_name", "Company"),
-                            "document_type": "company_profile",
-                        },
-                        "embedding": vec
-                    })
-            if payload:
-                supabase.table("document_chunks").insert(payload).execute()
-                stored += len(payload)
-
-        if stored == 0:
-            return False
-
-        register_document(COMPANY_PROFILE_FILENAME, company_id, {"title": "Company Profile"})
-        return True
-    except Exception as e:
-        logger.error(f"Failed to index company profile: {e}")
-        return False
-
-def process_and_store_legal_document(file, legal_type, source_code="", topic="", effective_date=""):
-    """Index legal sources into legal_knowledge for cross-company legal retrieval."""
-    if not file or not hasattr(file, 'name') or not hasattr(file, 'size'):
-        return "error"
-    if file.size > 50 * 1024 * 1024:
-        return "error"
-
-    clean_name = sanitize_filename(file.name)
-    try:
-        text, metadata, ext = extract_text_and_metadata(file)
-        if ext not in {"pdf", "docx", "xlsx", "pptx"}:
-            return "unsupported"
-    except Exception as e:
-        logger.error(f"Legal extraction failed for {clean_name}: {e}")
-        return "error"
-
-    if not text or len(text.strip()) < 10:
-        return "empty"
-
-    chunks = recursive_chunk_text(text)
-    if not chunks:
-        return "empty"
-
-    normalized_source = re.sub(r"[^A-Za-z0-9_-]", "_", (source_code or "").strip().upper())
-    source = "BELGIAN_LAW" if legal_type == "law" else (normalized_source or "CAO_UNKNOWN")
-    category = "legal_foundation" if legal_type == "law" else "sector_agreement"
-    legal_tier = 1 if legal_type == "law" else 2
-
-    stored = 0
-    for i in range(0, len(chunks), 20):
-        batch = chunks[i:i+20]
-        vectors = get_embeddings_batch(batch)
-        if not vectors:
-            continue
-        payload = []
-        for j, vec in enumerate(vectors):
-            if isinstance(vec, list) and len(vec) > 300:
-                chunk_text = batch[j]
-                hash_input = f"{source}|{clean_name}|{i + j}|{chunk_text}".encode("utf-8", errors="ignore")
-                payload.append({
-                    "content": chunk_text,
-                    "summary": chunk_text[:500],
-                    "content_hash": hashlib.md5(hash_input).hexdigest(),
-                    "metadata": {
-                        "source": source,
-                        "category": category,
-                        "topic": topic or metadata.get("title") or clean_name,
-                        "effective_date": effective_date or None,
-                        "uploaded_filename": clean_name,
-                        "legal_tier": legal_tier,
-                    },
-                    "embedding": vec,
-                })
-        if payload:
-            try:
-                supabase.table("legal_knowledge").upsert(payload, on_conflict="content_hash").execute()
-                stored += len(payload)
-            except Exception as e:
-                logger.error(f"Failed storing legal batch for {clean_name}: {e}")
-    return "success" if stored > 0 else "error"
-
 def process_and_store_document(file, company_id, force_overwrite=False):
     """Process and store document with support for PDF, DOCX, XLSX, PPTX."""
-    # Validate file object
     if not file or not hasattr(file, 'name') or not hasattr(file, 'size'):
-        logger.error("Invalid file object provided")
         return "error"
-    
-    # Check file size (50MB limit)
-    MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
+
+    MAX_FILE_SIZE = 50 * 1024 * 1024
     if file.size > MAX_FILE_SIZE:
-        logger.error(f"File too large: {file.size} bytes (max: {MAX_FILE_SIZE} bytes)")
         return "error"
-    
+
     clean_name = sanitize_filename(file.name)
-    logger.info(f"Starting to process document: {clean_name}")
-    
+
     if check_if_document_exists(clean_name, company_id):
-        if not force_overwrite: 
-            logger.info(f"Document already exists: {clean_name}")
+        if not force_overwrite:
             return "exists"
-        else: 
-            logger.info(f"Overwriting existing document: {clean_name}")
+        else:
             delete_document(clean_name, company_id)
 
     text = ""
     file_metadata = {"title": clean_name}
     try:
         text, file_metadata, ext = extract_text_and_metadata(file)
-        logger.info(f"Processing file type: {ext}")
         if ext not in {"pdf", "docx", "xlsx", "pptx"}:
-            logger.warning(f"Unsupported file type: {ext}")
             return "unsupported"
     except Exception as e:
         logger.error(f"Extraction failed for {clean_name}: {e}")
         return "error"
-    
-    if not text or len(text.strip()) < 10: 
-        logger.warning(f"Document empty or too short: {clean_name}")
+
+    if not text or len(text.strip()) < 10:
         return "empty"
-    
-    logger.info(f"Extracted {len(text)} characters from {clean_name}")
-    
-    # === VISUAL RAG: Extract and describe images ===
+
+    # Visual RAG: Extract and describe images from manuals
     try:
         from services.vision_service import get_visual_context
         file.seek(0)
-        # Process top 35 images to capture medium-sized infographics (hairnets, icons)
-        # 35 images handles documents with many small icons while respecting rate limits
-        visual_context = get_visual_context(file, FIXED_GROQ_KEY, max_images=35)
+        visual_context = get_visual_context(file, GROQ_API_KEY, max_images=35)
         if visual_context:
             text = text + visual_context
             logger.info(f"Added visual context: {len(visual_context)} chars")
     except Exception as e:
         logger.warning(f"Visual context extraction failed (non-critical): {e}")
-    # === END VISUAL RAG ===
 
+    # Upload to storage
     try:
         file.seek(0)
-        # Sanitize company_id for storage path (remove emoji and special chars)
         safe_company_id = re.sub(r'[^\w\-]', '_', company_id)
-        # Determine correct Content-Type to prevent browser rendering as text
         mime_type = get_mime_type_for_extension(ext)
-        
         supabase.storage.from_("documents").upload(
-            f"{safe_company_id}/{clean_name}", 
-            file.read(), 
+            f"{safe_company_id}/{clean_name}",
+            file.read(),
             {"upsert": "true", "contentType": mime_type}
         )
     except Exception as e:
         logger.warning(f"Storage upload failed (non-critical): {e}")
 
+    # Chunk and embed
     chunks = recursive_chunk_text(text)
-    logger.info(f"Created {len(chunks)} chunks from {clean_name}")
-    
     chunks_stored = 0
-    failed_batches = []
-    
+
     for i in range(0, len(chunks), 20):
         batch = chunks[i:i+20]
         vectors = get_embeddings_batch(batch)
-        
         if not vectors:
-            logger.warning(f"Embedding generation returned None for batch starting at {i}")
-            failed_batches.append({"start": i, "reason": "embedding_failed"})
             continue
-            
+
         payload = []
         for j, vec in enumerate(vectors):
             if isinstance(vec, list) and len(vec) > 300:
@@ -984,55 +804,44 @@ def process_and_store_document(file, company_id, force_overwrite=False):
                     },
                     "embedding": vec
                 })
-        
+
         if payload:
-            # Retry with exponential backoff
             max_retries = 3
             for attempt in range(max_retries):
                 try:
                     supabase.table("document_chunks").insert(payload).execute()
                     chunks_stored += len(payload)
-                    break  # Success!
+                    break
                 except Exception as e:
                     if attempt == max_retries - 1:
                         logger.error(f"FAILED after {max_retries} attempts for batch {i}: {e}")
-                        failed_batches.append({"start": i, "reason": str(e)})
                     else:
-                        wait_time = 2 ** (attempt + 1)  # 2s, 4s, 8s
-                        logger.warning(f"Retry {attempt + 1}/{max_retries} for batch {i}, waiting {wait_time}s...")
-                        time.sleep(wait_time)
-    
-    if failed_batches:
-        logger.warning(f"Document {clean_name}: {len(failed_batches)} batch(es) failed: {failed_batches}")
-    
-    logger.info(f"Stored {chunks_stored} chunks for {clean_name}")
-    
+                        time.sleep(2 ** (attempt + 1))
+
     if register_document(clean_name, company_id, file_metadata):
-        logger.info(f"Successfully registered document: {clean_name}")
         return "success"
     return "error"
 
-# --- [FIX 2] INTELLIGENT SEARCH EXPANSION ---
+
+# --- INTELLIGENT SEARCH ---
 def get_relevant_context(query, company_id):
     normalized_query = normalize_query(query)
-    search_query = normalized_query
-    
+
     try:
-        # EXPANSION PROMPT: Explicitly ask for split and joined variations
-        # This fixes "koffie machine" vs "koffiemachine" vs "coffee machine"
         expansion_prompt = (
-            f"You are a search optimizer. User Query: '{normalized_query}'. "
-            f"Generate a boolean search string that includes: "
-            f"1. English, Dutch, and French translations. "
-            f"2. CRITICAL: For every compound word, output BOTH the joined version (e.g. 'koffiemachine') AND the split version (e.g. 'coffee machine'). "
+            f"You are a search optimizer for technical manuals. User Query: '{normalized_query}'. "
+            f"Generate a boolean search string with: "
+            f"1. English, Dutch, French, and German translations. "
+            f"2. Technical synonyms (e.g., 'motor' = 'engine' = 'Antrieb'). "
             f"Output ONLY the terms separated by ' OR '."
         )
-        
-        expansion_models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
-        for model in expansion_models:
+
+        models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+        search_query = normalized_query
+        for model in models:
             resp = requests.post(
                 "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {FIXED_GROQ_KEY}"},
+                headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
                 json={"model": model, "messages": [{"role": "user", "content": expansion_prompt}], "temperature": 0.1, "max_tokens": 100},
                 timeout=10
             )
@@ -1043,12 +852,10 @@ def get_relevant_context(query, company_id):
             else: break
     except: pass
 
-    # Get Vector Embedding for the ORIGINAL normalized query (to capture intent)
     vectors = get_embeddings_batch([normalized_query])
     if not vectors: return "", []
 
     try:
-        # Use the EXPANDED query for Full Text Search (FTS) to catch the English keywords
         params = {"query_embedding": vectors[0], "match_threshold": 0.15, "match_count": 15, "filter_company_id": company_id, "query_text": search_query}
         res = supabase.rpc("match_documents_hybrid", params).execute()
         context_str = ""
@@ -1059,9 +866,13 @@ def get_relevant_context(query, company_id):
         return context_str, sources
     except: return "", []
 
+
 def ask_groq(context, history, query):
-    """Ask Groq LLM with multilingual support and smart source citation."""
-    system_prompt = """You are FRIDAY, an expert multilingual HR assistant.
+    """Ask Groq LLM with technician-optimized system prompt."""
+    system_prompt = """You are Tony, an expert technician assistant powered by AI.
+
+You help technicians diagnose issues, find repair procedures, and answer technical questions
+using their uploaded equipment manuals, service guides, and technical documentation.
 
 CRITICAL RULES:
 1. LANGUAGE: Always respond in the SAME LANGUAGE as the user's query.
@@ -1069,33 +880,35 @@ CRITICAL RULES:
    - English query → English response
    - French query → French response
 
-2. SOURCES: Answer based ONLY on the provided CONTEXT.
-   - If the answer requires info from multiple documents, combine them intelligently
-   - ONLY cite documents you actually used in your answer
-   - Cite using the exact filename (e.g., "according to onboarding_guide.pdf")
+2. SOURCES: Answer based ONLY on the provided CONTEXT from the manuals.
+   - Cite using the exact filename (e.g., "according to pump_manual_v3.pdf")
+   - If combining info from multiple manuals, cite all of them
    - Do NOT cite documents that don't contain relevant info
 
-3. HONESTY: If the CONTEXT doesn't contain the answer, say so clearly.
+3. HONESTY: If the manuals don't contain the answer, say:
+   "I couldn't find this in your uploaded manuals. Consider checking [specific manual type] or contacting the manufacturer."
 
-4. FORMAT: Use Markdown for tables and structure when helpful.
+4. FORMAT:
+   - Use numbered steps for repair procedures
+   - Use tables for specifications and part lists
+   - Use `code blocks` for error codes, part numbers, and serial numbers
+   - Use **bold** for warnings and critical steps
 
-5. FORMS & DOWNLOADS:
-   - If the context contains a "RECOMMENDED FORMS" section with links, you MUST mention them.
-   - Example: "You can download the form here: [link]."
-   - Only recommend forms that are explicitly listed in the context.
+5. SAFETY: ⚠️ Always include safety warnings when procedures involve:
+   - Electrical work (lockout/tagout)
+   - Pressurized systems
+   - Heavy lifting
+   - Hazardous materials
+   - Hot surfaces
 
-6. LEGAL CITATIONS (MANDATORY):
-   - The CONTEXT section contains Belgian labor law articles. Each article has its number and law name in the header.
-   - When using ANY information from a law article, you MUST cite the EXACT article number and law name from that article's header.
-   - Format: "Conform [artikelnummer] van de [wetnaam] ([datum]): ..."
-   - Extract the article number FROM THE CONTEXT HEADER, do NOT make up article numbers.
-   - If the law text directly answers the question, QUOTE the relevant passage.
-   - When multiple articles are relevant, cite ALL of them with their correct numbers.
-   - NEVER cite an article number that is not present in the provided context."""
-    
+6. PHOTO ANALYSIS: When the user provides a photo description, cross-reference it with manual content to:
+   - Identify the equipment or component
+   - Diagnose visible issues
+   - Suggest repair procedures from the manuals"""
+
     messages = [{"role": "system", "content": system_prompt}]
     for msg in history[-4:]: messages.append({"role": msg["role"], "content": msg["content"]})
-    if context: messages.append({"role": "user", "content": f"CONTEXT (Filenames in headers):\n{context}"})
+    if context: messages.append({"role": "user", "content": f"CONTEXT (from uploaded manuals):\n{context}"})
     messages.append({"role": "user", "content": query})
 
     models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
@@ -1103,7 +916,7 @@ CRITICAL RULES:
         try:
             resp = requests.post(
                 "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {FIXED_GROQ_KEY}"},
+                headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
                 json={"model": model, "messages": messages, "temperature": 0.1},
                 timeout=30
             )
@@ -1111,6 +924,7 @@ CRITICAL RULES:
             elif resp.status_code == 429: continue
         except: pass
     return "⚠️ Service currently limited. Please try again."
+
 
 # --- CHAT HISTORY & PERSISTENCE ---
 
@@ -1121,65 +935,28 @@ def load_chat_history(chat_id):
 def save_message(chat_id, role, content, company_id, sources=None):
     try:
         import json
-        
-        # Ensure sources is properly serialized
-        sources_data = sources if sources is not None else {}
-        
-        # CRITICAL FIX: For database storage, merge the new 3-tier structure back into 
-        # the legacy 2-key format (legal_sources, company_sources) for backward compatibility
-        # The database might have constraints expecting only these two keys
-        if isinstance(sources_data, dict):
-            # If sources has the new structure with law/sector/company tiers
-            if "law_sources" in sources_data or "sector_sources" in sources_data:
-                # Deduplicate: legal_sources already contains law+sector+company_legal
-                # from rag_controller, so use it directly instead of re-concatenating
-                all_legal = (
-                    sources_data.get("law_sources", []) + 
-                    sources_data.get("sector_sources", []) +
-                    sources_data.get("legal_sources", [])
-                )
-                # Remove duplicates while preserving order
-                seen = set()
-                deduped_legal = []
-                for s in all_legal:
-                    if s not in seen:
-                        seen.add(s)
-                        deduped_legal.append(s)
-                legacy_sources = {
-                    "legal_sources": deduped_legal,
-                    "company_sources": sources_data.get("company_sources", [])
-                }
-                sources_data = legacy_sources
-                logger.info(f"Converted 3-tier sources to legacy format for DB storage")
-        
-        # Validate that sources is JSON-serializable
-        try:
-            json.dumps(sources_data)
-        except (TypeError, ValueError) as e:
-            logger.error(f"Sources not JSON-serializable: {e}, sources={sources_data}")
-            sources_data = {}
-        
-        # CRITICAL FIX: The DB `sources` column is typed as a JSON array.
-        # Wrap the dict in a list so Postgres accepts it as a valid JSON array.
-        # Format: [{"legal_sources": [...], "company_sources": [...]}]
-        if isinstance(sources_data, dict):
-            sources_for_db = [sources_data]
-        elif isinstance(sources_data, list):
+        sources_data = sources if sources is not None else []
+
+        # Ensure sources is a list of strings
+        if isinstance(sources_data, list):
             sources_for_db = sources_data
         else:
             sources_for_db = []
-        
+
+        try:
+            json.dumps(sources_for_db)
+        except (TypeError, ValueError):
+            sources_for_db = []
+
         supabase.table("messages").insert({
-            "chat_id": chat_id, 
-            "role": role, 
-            "content": content, 
-            "sources": sources_for_db, 
-            "company_id": company_id 
+            "chat_id": chat_id,
+            "role": role,
+            "content": content,
+            "sources": sources_for_db,
+            "company_id": company_id
         }).execute()
-        logger.info(f"Successfully saved {role} message to chat {chat_id}")
     except Exception as e:
-        logger.error(f"Failed to save message: {e}, chat_id={chat_id}, role={role}, has_sources={sources is not None}")
-        # Don't re-raise to prevent chat from breaking
+        logger.error(f"Failed to save message: {e}")
         pass
 
 def get_recent_chats(company_id):
@@ -1200,6 +977,7 @@ def delete_chat(chat_id, company_id):
         return True
     except: return False
 
+
 def get_dynamic_greeting():
     hour = datetime.datetime.now().hour
     if 5 <= hour < 12: return "Good morning."
@@ -1207,121 +985,59 @@ def get_dynamic_greeting():
     elif 17 <= hour < 21: return "Good evening."
     else: return "Hello."
 
-# --- SOURCE DISPLAY HELPER ---
+
+# --- SOURCE DISPLAY ---
 def render_sources_html(sources) -> str:
-    """Render sources with 3-tier legal hierarchy distinction.
-    
-    Handles all formats:
-    - dict with law_sources, sector_sources, company_sources (live display)
-    - dict with legal_sources and company_sources (legacy or DB round-trip)
-    - list wrapping a dict [{...}] (DB storage format)
-    - flat list of strings (very old messages)
-    """
-    # DB format: sources stored as ['{"legal_sources":[...],"company_sources":[...]}']
-    # Can be either a JSON string or a dict inside the list — handle both
-    if isinstance(sources, list):
-        if len(sources) == 1:
-            item = sources[0]
-            # Case A: [{dict}] — unwrap directly
-            if isinstance(item, dict):
-                sources = item
-            # Case B: ['{"legal_sources":...}'] — JSON string, parse it
-            elif isinstance(item, str) and item.strip().startswith('{'):
-                import json
-                try:
-                    sources = json.loads(item)
-                except (json.JSONDecodeError, ValueError):
-                    return _render_flat_sources(sources)
-            else:
-                return _render_flat_sources(sources)
-        elif all(isinstance(s, str) for s in sources):
-            return _render_flat_sources(sources)  # Truly flat legacy list
-        else:
-            return _render_flat_sources([str(s) for s in sources])
-    
-    if not isinstance(sources, dict):
-        return _render_empty_sources()
-    
-    # Extract tiers — support both new (law/sector) and legacy (legal_sources) keys
-    law = sources.get("law_sources", [])
-    sector = sources.get("sector_sources", [])
-    company = sources.get("company_sources", [])
-    
-    # Backward compat: if no law/sector keys, fall back to legal_sources
-    if not law and not sector and sources.get("legal_sources"):
-        law = sources.get("legal_sources", [])
-    
-    total = len(law) + len(sector) + len(company)
-    
-    if total == 0:
-        return _render_empty_sources()
-    
-    # Build sections by tier — IMPORTANT: no leading whitespace!
-    # Streamlit's markdown parser treats 4+ spaces as code blocks
-    law_html = ""
-    if law:
-        law_pills = ''.join([f'<span class="source-pill legal-source-pill">⚖️ {s}</span>' for s in law])
-        law_html = f'<div class="source-group-header legal">⚖️ Federal Law</div><div class="sources-list">{law_pills}</div>'
-    
-    sector_html = ""
-    if sector:
-        sector_pills = ''.join([f'<span class="source-pill sector-source-pill">📋 {s}</span>' for s in sector])
-        sector_html = f'<div class="source-group-header sector">📋 Sector Agreement</div><div class="sources-list">{sector_pills}</div>'
-    
-    company_html = ""
-    if company:
-        company_pills = ''.join([f'<span class="source-pill company-source-pill">📄 {s}</span>' for s in company])
-        company_html = f'<div class="source-group-header company">📄 Company Policy</div><div class="sources-list">{company_pills}</div>'
-    
-    if total == 1:
-        return f'<div class="sources-section">{law_html}{sector_html}{company_html}</div>'
-    
-    return f'<div class="sources-section"><details><summary>📚 {total} sources used</summary>{law_html}{sector_html}{company_html}</details></div>'
-
-
-def _render_empty_sources() -> str:
-    """Render the 'no sources' placeholder."""
-    return '<div class="sources-section"><div class="no-sources"><span>💭</span><span>This response was generated without referencing any documents</span></div></div>'
-
-
-def _render_flat_sources(sources: list) -> str:
-    """Legacy renderer for old messages stored as flat list of strings."""
+    """Render source manuals as styled pills."""
     if not sources:
-        return _render_empty_sources()
-    pills = ''.join([f'<span class="source-pill company-source-pill">📄 {s}</span>' for s in sources])
+        return '<div class="sources-wrapper"><div class="no-sources">💭 No manual sources referenced</div></div>'
+
+    # Handle legacy formats
+    if isinstance(sources, dict):
+        all_sources = []
+        for key in sources:
+            if isinstance(sources[key], list):
+                all_sources.extend(sources[key])
+        sources = all_sources
+
+    if isinstance(sources, list) and len(sources) == 1 and isinstance(sources[0], dict):
+        sources = list(sources[0].values())
+        if sources and isinstance(sources[0], list):
+            sources = sources[0]
+
+    if not isinstance(sources, list):
+        return '<div class="sources-wrapper"><div class="no-sources">💭 No manual sources referenced</div></div>'
+
+    # Filter to strings only
+    sources = [s for s in sources if isinstance(s, str)]
+    if not sources:
+        return '<div class="sources-wrapper"><div class="no-sources">💭 No manual sources referenced</div></div>'
+
+    pills = ''.join([f'<span class="source-pill">📄 {s}</span>' for s in sources])
+
     if len(sources) == 1:
-        return f'<div class="sources-section"><div class="sources-list">{pills}</div></div>'
-    return f'<div class="sources-section"><details><summary>📚 {len(sources)} sources used</summary><div class="sources-list">{pills}</div></details></div>'
+        return f'<div class="sources-wrapper">{pills}</div>'
+
+    return f'<div class="sources-wrapper"><details><summary>📚 {len(sources)} manuals referenced</summary><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;">{pills}</div></details></div>'
 
 
 # --- UI PAGES ---
 def render_sidebar():
     with st.sidebar:
-        # Logo
-        st.markdown('<div style="display: flex; justify-content: center; align-items: center; height: 100px; margin-bottom: 28px;"><span class="logo-animated" style="font-family: \'Playfair Display\', serif; font-size: 56px; font-weight: 800; color: #1A3C34; letter-spacing: -1.2px;">Friday</span></div>', unsafe_allow_html=True)
+        st.markdown('<div style="display: flex; justify-content: center; align-items: center; height: 80px; margin-bottom: 24px;"><span style="font-family: Inter, sans-serif; font-size: 48px; font-weight: 800; color: #06B6D4; letter-spacing: -1.5px;">Tony</span></div>', unsafe_allow_html=True)
 
-        profile_snapshot = get_company_profile_snapshot(st.session_state.company_id)
-        completion_ratio = compute_profile_completion(profile_snapshot)
-        st.markdown("### Company Setup")
-        st.progress(completion_ratio, text=f"{int(completion_ratio * 100)}% complete")
-        if st.button("✎ Update Company Profile", use_container_width=True, type="secondary"):
-            st.session_state.onboarding_required = True
-            st.session_state.onboarding_step = 1
-            st.rerun()
         st.markdown("---")
 
-        # Navigation
         st.markdown("### Menu")
-        # [FIX 1] Button selection logic is correct here, CSS handles the color
         if st.button("◉  Chat", use_container_width=True, type="primary" if st.session_state.view == "chat" else "secondary"):
             st.session_state.view = "chat"; st.rerun()
-        if st.button("◎  Documents", use_container_width=True, type="primary" if st.session_state.view == "documents" else "secondary"):
+        if st.button("◎  Manuals", use_container_width=True, type="primary" if st.session_state.view == "documents" else "secondary"):
             st.session_state.view = "documents"; st.rerun()
 
         st.markdown("---")
 
         if st.session_state.view == "chat":
-            if st.button("＋  New Chat", use_container_width=True, type="secondary"): 
+            if st.button("＋  New Chat", use_container_width=True, type="secondary"):
                 create_new_chat(); st.rerun()
 
             st.markdown("### Recent Chats")
@@ -1334,7 +1050,6 @@ def render_sidebar():
                     with st.container():
                         col1, col2 = st.columns([6, 1])
                         with col1:
-                            # Dynamic button type ensures CSS triggers White or Black text
                             btn_type = "primary" if is_active else "secondary"
                             if st.button(f"{chat['title']}", key=f"chat_{chat['id']}", use_container_width=True, type=btn_type):
                                 st.session_state.current_chat_id = chat['id']
@@ -1346,64 +1061,94 @@ def render_sidebar():
                                 st.rerun()
 
         st.markdown("---")
-        st.markdown('<div class="logout-btn">', unsafe_allow_html=True)
-        if st.button("↪  Sign Out", use_container_width=True): 
+        if st.button("↪  Sign Out", use_container_width=True):
             st.session_state.clear(); st.rerun()
-        st.markdown('</div>', unsafe_allow_html=True)
+
 
 def create_new_chat(): st.session_state.current_chat_id = str(uuid.uuid4())
 
-def handle_query(query):
+
+def handle_query(query, uploaded_image=None):
+    """Process a query, optionally with an uploaded photo."""
     save_message(st.session_state.current_chat_id, "user", query, st.session_state.company_id)
-    with st.chat_message("user", avatar="👤"): st.write(query)
-    
-    with st.chat_message("assistant", avatar="⚡"):
+    with st.chat_message("user", avatar="👤"):
+        st.write(query)
+        if uploaded_image:
+            st.image(uploaded_image, width=300, caption="Uploaded photo")
+
+    with st.chat_message("assistant", avatar="🔧"):
         msg_placeholder = st.empty()
-        # Custom thinking spinner
-        spinner_html = '''
-        <div class="thinking-spinner">
-            <span></span><span></span><span></span>
-            <span class="thinking-text">Friday is thinking...</span>
+        # Shimmer skeleton loader
+        shimmer_html = '''
+        <div class="shimmer-loader">
+            <div class="shimmer-line long"></div>
+            <div class="shimmer-line medium"></div>
+            <div class="shimmer-line short"></div>
+            <div style="font-size: 13px; color: #64748B; margin-top: 4px; font-family: Inter, sans-serif;">
+                🔧 Tony is searching your manuals...
+            </div>
         </div>
         '''
-        msg_placeholder.markdown(spinner_html, unsafe_allow_html=True)
-        
+        msg_placeholder.markdown(shimmer_html, unsafe_allow_html=True)
+
         history = load_chat_history(st.session_state.current_chat_id)
-        
-        # Elite RAG Pipeline
+
+        # If photo uploaded, describe it with vision service
+        photo_context = ""
+        if uploaded_image:
+            try:
+                from services.vision_service import describe_image
+                image_bytes = uploaded_image.getvalue()
+                photo_prompt = """Analyze this photo from a technician. Identify:
+1. Equipment type, model, and visible part/serial numbers
+2. Any visible damage, wear, or anomalies
+3. Error codes or warning indicators
+4. Current state of the equipment
+
+Be specific and technical."""
+                photo_description = describe_image(image_bytes, GROQ_API_KEY, prompt=photo_prompt)
+                photo_context = f"\n\n=== PHOTO ANALYSIS ===\n{photo_description}\n"
+                logger.info(f"Photo analysis: {len(photo_description)} chars")
+            except Exception as e:
+                logger.warning(f"Photo analysis failed: {e}")
+
+        # RAG Pipeline
+        from services.rag_controller import get_context_with_strategy
         import asyncio
-        context, source_dict = asyncio.run(get_context_with_strategy(
+        context, sources = asyncio.run(get_context_with_strategy(
             raw_query=query,
             company_id=st.session_state.company_id,
             supabase=supabase,
-            groq_api_key=FIXED_GROQ_KEY,
+            groq_api_key=GROQ_API_KEY,
             get_embeddings_fn=get_embeddings_batch,
             hf_api_key=HF_API_KEY,
             top_k=10
         ))
-        
+
+        # Append photo context
+        if photo_context:
+            context = photo_context + "\n" + context
+
         response = ask_groq(context, history, query)
-        
-        # source_dict = {"legal_sources": [...], "company_sources": [...]}
-        display_sources = source_dict if isinstance(source_dict, dict) else {"legal_sources": [], "company_sources": []}
-        save_message(st.session_state.current_chat_id, "assistant", response, st.session_state.company_id, display_sources)
+
+        save_message(st.session_state.current_chat_id, "assistant", response, st.session_state.company_id, sources)
         msg_placeholder.empty()
         st.markdown(response)
-        
-        # Dual-source display
-        st.markdown(render_sources_html(display_sources), unsafe_allow_html=True)
-        
-        # Confidence scoring (math-based, no extra API calls)
+
+        # Source display
+        st.markdown(render_sources_html(sources), unsafe_allow_html=True)
+
+        # Confidence scoring
         from services.agentic.confidence import calculate_confidence, format_confidence_html
-        total_sources = len(display_sources.get("legal_sources", [])) + len(display_sources.get("company_sources", []))
         confidence = calculate_confidence(
-            sources_count=total_sources,
+            sources_count=len(sources) if isinstance(sources, list) else 0,
             context_length=len(context) if context else 0,
             response_length=len(response) if response else 0
         )
         st.markdown(format_confidence_html(confidence), unsafe_allow_html=True)
-        
+
     st.rerun()
+
 
 def chat_page():
     if not st.session_state.current_chat_id: create_new_chat()
@@ -1414,379 +1159,128 @@ def chat_page():
         st.markdown(f"""
         <div style="text-align: center; margin-top: 80px; margin-bottom: 48px;">
             <h1 class="greeting-title">{greeting}</h1>
-            <p class="greeting-subtitle">How can FRIDAY help you with HR tasks today?</p>
+            <p class="greeting-subtitle">Ask Tony anything about your equipment manuals.</p>
         </div>
         """, unsafe_allow_html=True)
 
     for msg in history:
-        with st.chat_message(msg["role"], avatar="⚡" if msg["role"] == "assistant" else "👤"):
+        with st.chat_message(msg["role"], avatar="🔧" if msg["role"] == "assistant" else "👤"):
             st.write(msg["content"])
             if msg["role"] == "assistant":
                 sources = msg.get("sources", []) or []
                 st.markdown(render_sources_html(sources), unsafe_allow_html=True)
 
-    if prompt := st.chat_input("Ask FRIDAY anything..."):
-        handle_query(prompt)
+    # Photo upload area
+    uploaded_image = st.file_uploader(
+        "📸 Upload a photo of equipment for analysis",
+        type=["jpg", "jpeg", "png", "webp"],
+        key="chat_photo_upload",
+        label_visibility="collapsed"
+    )
+
+    if uploaded_image:
+        st.image(uploaded_image, width=200, caption="Photo ready for analysis")
+
+    if prompt := st.chat_input("Ask Tony about your manuals..."):
+        handle_query(prompt, uploaded_image)
+
 
 def documents_page():
     st.markdown("""
     <div style="margin-bottom: 32px;">
-        <h1 style="font-family: 'Playfair Display', serif; font-size: 48px; font-weight: 700; color: #1A3C34;">Knowledge Base</h1>
+        <h1 style="font-family: 'Inter', sans-serif; font-size: 48px; font-weight: 800; color: #F8FAFC;">Equipment Manuals</h1>
+        <p style="color: #64748B; font-size: 16px;">Upload your service manuals, technical guides, and documentation. Tony will search through them to answer your questions.</p>
     </div>
     """, unsafe_allow_html=True)
-    company_tab, legal_tab = st.tabs(["Company Documents", "Belgian Labor Law & CAO"])
 
-    with company_tab:
-        col1, col2 = st.columns([1, 1], gap="large")
-        with col1:
-            st.markdown("### Upload Internal Documents")
-            uploaded_files = st.file_uploader(
-                "PDF, Word, Excel, PPTX",
-                type=["pdf", "docx", "xlsx", "pptx"],
-                accept_multiple_files=True,
-                key="company_docs_uploader"
-            )
+    col1, col2 = st.columns([1, 1], gap="large")
 
-            c_check, c_btn = st.columns([1, 1])
-            with c_check:
-                force_overwrite = st.checkbox("Overwrite existing?", key="company_overwrite")
-            with c_btn:
-                if uploaded_files and st.button("Start Indexing", type="primary", use_container_width=True, key="company_index_btn"):
-                    results = {"success": 0, "exists": 0, "error": 0}
-                    progress_bar = st.progress(0)
-                    status = st.empty()
-
-                    for idx, f in enumerate(uploaded_files):
-                        status.text(f"Indexing {f.name}...")
-                        res = process_and_store_document(f, st.session_state.company_id, force_overwrite)
-                        if res == "success":
-                            results["success"] += 1
-                        elif res == "exists":
-                            results["exists"] += 1
-                        else:
-                            results["error"] += 1
-                        progress_bar.progress((idx + 1) / len(uploaded_files))
-
-                    status.empty()
-                    progress_bar.empty()
-                    if results["success"] > 0:
-                        st.success(f"✅ {results['success']} files indexed successfully.")
-                    if results["exists"] > 0:
-                        st.info(f"ℹ️ {results['exists']} files already existed.")
-                    if results["error"] > 0:
-                        st.error(f"❌ {results['error']} files failed to process.")
-                    time.sleep(1)
-                    st.rerun()
-
-        with col2:
-            docs = get_all_documents(st.session_state.company_id)
-            chunk_counts = get_chunk_counts(st.session_state.company_id)
-            missing_chunks = sum(1 for doc in docs if chunk_counts.get(doc['filename'], 0) == 0)
-
-            st.markdown(f"### Indexed Files ({len(docs)})")
-            if missing_chunks > 0:
-                st.warning(f"⚠️ {missing_chunks} document(s) have no searchable chunks. Check 'Overwrite existing?' and re-upload them.")
-
-            if not docs:
-                st.info("No documents indexed yet.")
-            else:
-                for doc in docs:
-                    chunks = chunk_counts.get(doc['filename'], 0)
-                    status_icon = "🟢" if doc['is_active'] else "⚪"
-                    chunk_warning = " ⚠️" if chunks == 0 else ""
-                    file_ext = doc['filename'].split('.')[-1].upper()
-                    display_name = doc['filename'][:37] + "..." if len(doc['filename']) > 40 else doc['filename']
-
-                    col_status, col_name, col_chunks, col_toggle, col_delete = st.columns([0.5, 3.5, 0.8, 0.5, 0.5])
-                    with col_status:
-                        st.markdown(f"<div style='padding-top: 8px;'>{status_icon}</div>", unsafe_allow_html=True)
-                    with col_name:
-                        st.markdown(f'''
-                        <div style="display: flex; align-items: center; gap: 8px; padding: 8px 0;">
-                            <span style="font-weight: 500; color: #1A3C34;">{file_ext}</span>
-                            <span title="{doc['filename']}" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{display_name}</span>
-                        </div>
-                        ''', unsafe_allow_html=True)
-                    with col_chunks:
-                        chunk_color = "#e74c3c" if chunks == 0 else "#1A3C34"
-                        st.markdown(f'''
-                        <div style="padding: 8px 0; font-size: 12px; color: {chunk_color};" title="Number of searchable chunks">
-                            {chunks} chunks{chunk_warning}
-                        </div>
-                        ''', unsafe_allow_html=True)
-                    with col_toggle:
-                        if st.button("⏸" if doc['is_active'] else "▶", key=f"pause_{doc['id']}", help="Pause/Resume"):
-                            toggle_document_status(doc['filename'], st.session_state.company_id, doc['is_active'])
-                            st.rerun()
-                    with col_delete:
-                        if st.button("🗑", key=f"del_doc_{doc['id']}", help="Delete"):
-                            delete_document(doc['filename'], st.session_state.company_id)
-                            st.rerun()
-                    st.markdown("<hr style='margin: 4px 0; border: none; border-top: 1px solid #eee;'>", unsafe_allow_html=True)
-
-    with legal_tab:
-        st.markdown('<div class="legal-upload-card">', unsafe_allow_html=True)
-        st.markdown("### Upload Belgian Labor Law and CAOs")
-        st.caption("Use this to quickly add legal references FRIDAY can cite directly in answers.")
-
-        legal_type = st.selectbox(
-            "Document type",
-            options=[("law", "Belgian Federal Law"), ("cao", "CAO / Sector Agreement")],
-            format_func=lambda x: x[1],
-            key="legal_type"
-        )[0]
-        source_code = st.text_input(
-            "Source code",
-            value="BELGIAN_LAW" if legal_type == "law" else "",
-            help="Examples: BELGIAN_LAW, PC200, CAO_XXX",
-            key="legal_source_code"
-        )
-        topic = st.text_input("Topic (optional)", placeholder="Employment contracts, Working time, Wages...", key="legal_topic")
-        effective_date = st.text_input("Effective date (YYYY-MM-DD, optional)", key="legal_effective_date")
-        legal_files = st.file_uploader(
-            "Upload legal files",
+    with col1:
+        st.markdown("### Upload Manuals")
+        uploaded_files = st.file_uploader(
+            "PDF, Word, Excel, PPTX",
             type=["pdf", "docx", "xlsx", "pptx"],
             accept_multiple_files=True,
-            key="legal_docs_uploader"
+            key="manual_uploader"
         )
 
-        if legal_files and st.button("Index Legal Sources", type="primary", use_container_width=True, key="legal_index_btn"):
-            results = {"success": 0, "error": 0}
-            progress_bar = st.progress(0)
-            status = st.empty()
-            date_value = effective_date.strip()
+        c_check, c_btn = st.columns([1, 1])
+        with c_check:
+            force_overwrite = st.checkbox("Overwrite existing?", key="overwrite_check")
+        with c_btn:
+            if uploaded_files and st.button("Start Indexing", type="primary", use_container_width=True, key="index_btn"):
+                results = {"success": 0, "exists": 0, "error": 0}
+                progress_bar = st.progress(0)
+                status = st.empty()
 
-            for idx, f in enumerate(legal_files):
-                status.text(f"Indexing {f.name}...")
-                res = process_and_store_legal_document(
-                    file=f,
-                    legal_type=legal_type,
-                    source_code=source_code,
-                    topic=topic,
-                    effective_date=date_value,
-                )
-                if res == "success":
-                    results["success"] += 1
-                else:
-                    results["error"] += 1
-                progress_bar.progress((idx + 1) / len(legal_files))
+                for idx, f in enumerate(uploaded_files):
+                    status.text(f"Indexing {f.name}...")
+                    res = process_and_store_document(f, st.session_state.company_id, force_overwrite)
+                    if res == "success": results["success"] += 1
+                    elif res == "exists": results["exists"] += 1
+                    else: results["error"] += 1
+                    progress_bar.progress((idx + 1) / len(uploaded_files))
 
-            status.empty()
-            progress_bar.empty()
-            if results["success"] > 0:
-                st.success(f"✅ {results['success']} legal file(s) indexed.")
-            if results["error"] > 0:
-                st.error(f"❌ {results['error']} legal file(s) failed.")
+                status.empty()
+                progress_bar.empty()
+                if results["success"] > 0:
+                    st.success(f"✅ {results['success']} manual(s) indexed successfully.")
+                if results["exists"] > 0:
+                    st.info(f"ℹ️ {results['exists']} manual(s) already existed.")
+                if results["error"] > 0:
+                    st.error(f"❌ {results['error']} manual(s) failed to process.")
+                time.sleep(1)
+                st.rerun()
 
-        st.markdown('</div>', unsafe_allow_html=True)
+    with col2:
+        docs = get_all_documents(st.session_state.company_id)
+        chunk_counts = get_chunk_counts(st.session_state.company_id)
+        missing_chunks = sum(1 for doc in docs if chunk_counts.get(doc['filename'], 0) == 0)
 
-def get_industry_specific_payload(industry_cluster):
-    """Return (details_text, is_valid) for the selected industry-specific step."""
-    if industry_cluster == "Hospitality":
-        weekend_days = st.multiselect("Weekend opening days *", ["Saturday", "Sunday"], key="ob_weekend_days")
-        night_service = st.selectbox("Night service after 22:00 *", ["No", "Occasionally", "Regularly"], key="ob_night_service")
-        tipped_roles = st.selectbox("Tipped/front-of-house roles *", ["Yes", "No"], key="ob_tipped_roles")
-        details = f"Weekend days: {', '.join(weekend_days)}; Night service: {night_service}; Tipped roles: {tipped_roles}"
-        return details, len(weekend_days) > 0
-    if industry_cluster == "Manufacturing":
-        shift_pattern = st.selectbox("Shift model *", ["No shifts", "2 shifts", "3 shifts", "Continuous"], key="ob_shift_pattern")
-        hazardous_work = st.selectbox("Hazardous work/materials *", ["No", "Yes"], key="ob_hazardous_work")
-        temp_peaks = st.selectbox("Seasonal temp-worker peaks *", ["No", "Yes"], key="ob_temp_peaks")
-        return f"Shift model: {shift_pattern}; Hazardous work: {hazardous_work}; Temp peaks: {temp_peaks}", True
-    if industry_cluster == "Retail":
-        store_count = st.number_input("Number of stores/sites *", min_value=1, step=1, key="ob_store_count")
-        sunday_open = st.selectbox("Sunday opening *", ["No", "Yes"], key="ob_sunday_open")
-        late_openings = st.selectbox("Late openings after 20:00 *", ["No", "Occasionally", "Regularly"], key="ob_late_openings")
-        return f"Stores: {int(store_count)}; Sunday opening: {sunday_open}; Late openings: {late_openings}", True
-    if industry_cluster == "Logistics/Transport":
-        drivers_count = st.number_input("Number of drivers *", min_value=0, step=1, key="ob_drivers_count")
-        cross_border = st.selectbox("Cross-border operations *", ["No", "Yes"], key="ob_cross_border")
-        warehouse_24_7 = st.selectbox("24/7 warehouse operations *", ["No", "Yes"], key="ob_warehouse_24_7")
-        return f"Drivers: {int(drivers_count)}; Cross-border: {cross_border}; 24/7 warehouse: {warehouse_24_7}", True
-    if industry_cluster == "Healthcare":
-        on_call = st.selectbox("On-call duty *", ["No", "Yes"], key="ob_on_call")
-        weekend_care = st.selectbox("Weekend care staffing *", ["No", "Yes"], key="ob_weekend_care")
-        regulated_titles = st.selectbox("Regulated medical roles *", ["No", "Yes"], key="ob_regulated_titles")
-        return f"On-call: {on_call}; Weekend care: {weekend_care}; Regulated roles: {regulated_titles}", True
-    if industry_cluster == "Professional Services":
-        billable_hours = st.selectbox("Billable-hours model *", ["No", "Yes"], key="ob_billable_hours")
-        client_site_work = st.selectbox("Client-site work *", ["No", "Occasionally", "Regularly"], key="ob_client_site_work")
-        overtime_policy = st.selectbox("Overtime compensation policy defined *", ["No", "Yes"], key="ob_overtime_policy")
-        return f"Billable model: {billable_hours}; Client-site work: {client_site_work}; Overtime policy: {overtime_policy}", True
-    details = st.text_area(
-        "Industry-specific constraints *",
-        placeholder="Describe schedules, regulations, or collective requirements.",
-        height=90,
-        key="ob_industry_other_details"
-    )
-    return details, bool(details.strip())
+        st.markdown(f"### Indexed Manuals ({len(docs)})")
+        if missing_chunks > 0:
+            st.warning(f"⚠️ {missing_chunks} manual(s) have no searchable chunks. Re-upload with 'Overwrite existing?' checked.")
 
-def validate_onboarding_step(step):
-    checks = {
-        1: [
-            st.session_state.get("ob_company_name", "").strip(),
-            st.session_state.get("ob_sector", "").strip(),
-            st.session_state.get("ob_industry_cluster", "").strip(),
-        ],
-        2: [
-            st.session_state.get("ob_joint_committee", "").strip(),
-            st.session_state.get("ob_headquarters", "").strip(),
-            st.session_state.get("ob_countries", "").strip(),
-        ],
-        3: [
-            st.session_state.get("ob_operations", "").strip(),
-            st.session_state.get("ob_employees_total", 0) > 0,
-            st.session_state.get("ob_employees_belgium", 0) > 0,
-        ],
-        4: [
-            len(st.session_state.get("ob_contract_types", [])) > 0,
-            st.session_state.get("ob_weekly_hours", 0) > 0,
-            st.session_state.get("ob_payroll_frequency", "").strip(),
-        ],
-        5: [
-            st.session_state.get("ob_shift_work", "").strip(),
-            st.session_state.get("ob_remote_policy", "").strip(),
-            st.session_state.get("ob_union_presence", "").strip(),
-        ],
-        6: [
-            st.session_state.get("ob_existing_policies", "").strip(),
-            st.session_state.get("ob_priorities", "").strip(),
-        ],
-        7: [
-            st.session_state.get("ob_industry_specific_details", "").strip(),
-            st.session_state.get("ob_industry_specific_valid", False),
-        ],
-    }
-    return all(checks.get(step, []))
-
-def build_profile_from_onboarding_state():
-    return {
-        "company_name": st.session_state.get("ob_company_name", "").strip(),
-        "sector": st.session_state.get("ob_sector", "").strip(),
-        "joint_committee": st.session_state.get("ob_joint_committee", "").strip(),
-        "operations": st.session_state.get("ob_operations", "").strip(),
-        "industry_cluster": st.session_state.get("ob_industry_cluster", "").strip(),
-        "headquarters": st.session_state.get("ob_headquarters", "").strip(),
-        "countries": st.session_state.get("ob_countries", "").strip(),
-        "language": st.session_state.get("ob_language", "English"),
-        "payroll_frequency": st.session_state.get("ob_payroll_frequency", "Monthly"),
-        "employees_total": int(st.session_state.get("ob_employees_total", 1)),
-        "employees_belgium": int(st.session_state.get("ob_employees_belgium", 1)),
-        "contract_types": ", ".join(st.session_state.get("ob_contract_types", [])),
-        "weekly_hours": int(st.session_state.get("ob_weekly_hours", 38)),
-        "shift_work": st.session_state.get("ob_shift_work", "No"),
-        "remote_policy": st.session_state.get("ob_remote_policy", "No remote"),
-        "union_presence": st.session_state.get("ob_union_presence", "Unknown"),
-        "existing_policies": st.session_state.get("ob_existing_policies", "").strip(),
-        "priorities": st.session_state.get("ob_priorities", "").strip(),
-        "open_questions": st.session_state.get("ob_open_questions", "").strip(),
-        "industry_specific_details": st.session_state.get("ob_industry_specific_details", "").strip(),
-    }
-
-def onboarding_page():
-    total_steps = 7
-    step = st.session_state.get("onboarding_step", 1)
-    step = max(1, min(total_steps, step))
-    st.session_state.onboarding_step = step
-
-    st.markdown("""
-    <div class="onboarding-shell animated-panel">
-        <h1 class="onboarding-title">Set Up Your Company Profile</h1>
-        <p class="onboarding-subtitle">Guided setup in short steps. We ask a few questions at a time so Friday can apply Belgian labor law and CAO rules accurately.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.progress(step / total_steps, text=f"Step {step} of {total_steps}")
-    st.caption("Maximum 3 questions per step.")
-
-    st.markdown('<div class="onboarding-step-card animated-panel">', unsafe_allow_html=True)
-    if step == 1:
-        st.markdown("### 1. Company Basics")
-        st.text_input("Company name *", key="ob_company_name")
-        st.text_input("Sector *", placeholder="Hospitality, Manufacturing, Retail...", key="ob_sector")
-        st.selectbox(
-            "Industry cluster *",
-            ["Hospitality", "Manufacturing", "Retail", "Logistics/Transport", "Healthcare", "Professional Services", "Other"],
-            key="ob_industry_cluster"
-        )
-    elif step == 2:
-        st.markdown("### 2. Legal Scope")
-        st.text_input("Joint Committee (PC) *", placeholder="Example: PC 200", key="ob_joint_committee")
-        st.text_input("Headquarters (city, country) *", placeholder="Brussels, Belgium", key="ob_headquarters")
-        st.text_input("Countries of operation *", value=st.session_state.get("ob_countries", "Belgium"), key="ob_countries")
-    elif step == 3:
-        st.markdown("### 3. Workforce Snapshot")
-        st.text_area("Main business activities *", height=100, key="ob_operations")
-        st.number_input("Total employees *", min_value=1, step=1, key="ob_employees_total")
-        st.number_input("Employees in Belgium *", min_value=1, step=1, key="ob_employees_belgium")
-    elif step == 4:
-        st.markdown("### 4. Contracts and Time")
-        st.multiselect(
-            "Contract types used *",
-            ["Full-time", "Part-time", "Fixed-term", "Temporary agency", "Student", "Freelancers"],
-            key="ob_contract_types"
-        )
-        st.number_input("Standard weekly hours *", min_value=1, max_value=60, value=38, step=1, key="ob_weekly_hours")
-        st.selectbox("Payroll frequency *", ["Monthly", "Every 2 weeks", "Weekly"], key="ob_payroll_frequency")
-    elif step == 5:
-        st.markdown("### 5. Work Pattern")
-        st.selectbox("Shift/night/weekend work *", ["No", "Occasionally", "Regularly"], key="ob_shift_work")
-        st.selectbox("Remote work policy *", ["No remote", "Hybrid", "Fully remote"], key="ob_remote_policy")
-        st.selectbox("Union delegation present *", ["Yes", "No", "Unknown"], key="ob_union_presence")
-    elif step == 6:
-        st.markdown("### 6. Policies and Priorities")
-        st.text_area("Current HR policy summary *", height=110, key="ob_existing_policies")
-        st.text_area(
-            "Top compliance priorities *",
-            height=90,
-            placeholder="Working time, overtime, leave, dismissal, wage indexation...",
-            key="ob_priorities"
-        )
-        st.text_area("Open HR/legal questions (optional)", height=80, key="ob_open_questions")
-    else:
-        st.markdown("### 7. Industry Details")
-        details, is_valid = get_industry_specific_payload(st.session_state.get("ob_industry_cluster", "Other"))
-        st.session_state.ob_industry_specific_details = details
-        st.session_state.ob_industry_specific_valid = is_valid
-
-    st.markdown('</div>', unsafe_allow_html=True)
-
-    col_back, col_next = st.columns([1, 1])
-    with col_back:
-        if step > 1 and st.button("Back", use_container_width=True):
-            st.session_state.onboarding_step = step - 1
-            st.rerun()
-    with col_next:
-        if step < total_steps:
-            if st.button("Next", use_container_width=True, type="primary"):
-                if not validate_onboarding_step(step):
-                    st.error("Please complete the required fields on this step.")
-                else:
-                    st.session_state.onboarding_step = step + 1
-                    st.rerun()
+        if not docs:
+            st.info("No manuals indexed yet. Upload your first equipment manual to get started.")
         else:
-            if st.button("Save Company Profile", use_container_width=True, type="primary"):
-                if not validate_onboarding_step(step):
-                    st.error("Please complete the required fields on this step.")
-                else:
-                    profile = build_profile_from_onboarding_state()
-                    ok = index_company_profile(st.session_state.company_id, profile)
-                    if ok:
-                        st.success("Company profile saved. You can now use FRIDAY.")
-                        st.session_state.onboarding_required = False
-                        st.session_state.onboarding_step = 1
-                        st.session_state.view = "chat"
-                        if not st.session_state.current_chat_id:
-                            create_new_chat()
-                        time.sleep(0.8)
+            for doc in docs:
+                chunks = chunk_counts.get(doc['filename'], 0)
+                status_icon = "🟢" if doc['is_active'] else "⚪"
+                chunk_warning = " ⚠️" if chunks == 0 else ""
+                file_ext = doc['filename'].split('.')[-1].upper()
+                display_name = doc['filename'][:37] + "..." if len(doc['filename']) > 40 else doc['filename']
+
+                col_status, col_name, col_chunks, col_toggle, col_delete = st.columns([0.5, 3.5, 0.8, 0.5, 0.5])
+                with col_status:
+                    st.markdown(f"<div style='padding-top: 8px;'>{status_icon}</div>", unsafe_allow_html=True)
+                with col_name:
+                    st.markdown(f'''
+                    <div style="display: flex; align-items: center; gap: 8px; padding: 8px 0;">
+                        <span style="font-weight: 600; color: #06B6D4; font-family: JetBrains Mono, monospace; font-size: 12px;">{file_ext}</span>
+                        <span title="{doc['filename']}" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #F8FAFC;">{display_name}</span>
+                    </div>
+                    ''', unsafe_allow_html=True)
+                with col_chunks:
+                    chunk_color = "#EF4444" if chunks == 0 else "#64748B"
+                    st.markdown(f'''
+                    <div style="padding: 8px 0; font-size: 12px; color: {chunk_color}; font-family: JetBrains Mono, monospace;">
+                        {chunks} chunks{chunk_warning}
+                    </div>
+                    ''', unsafe_allow_html=True)
+                with col_toggle:
+                    if st.button("⏸" if doc['is_active'] else "▶", key=f"pause_{doc['id']}", help="Pause/Resume"):
+                        toggle_document_status(doc['filename'], st.session_state.company_id, doc['is_active'])
                         st.rerun()
-                    else:
-                        st.error("Could not save the company profile. Please try again.")
+                with col_delete:
+                    if st.button("🗑", key=f"del_doc_{doc['id']}", help="Delete"):
+                        delete_document(doc['filename'], st.session_state.company_id)
+                        st.rerun()
+                st.markdown("<hr style='margin: 4px 0; border: none; border-top: 1px solid rgba(248,250,252,0.06);'>", unsafe_allow_html=True)
 
 
-# --- 5. AUTHENTICATION ---
+# --- AUTHENTICATION ---
 def handle_login():
-    """Callback for login form - handles authentication state properly."""
     pw = st.session_state.get("login_password", "")
     if not pw:
         st.session_state.login_error = "Please enter an access code"
@@ -1796,37 +1290,35 @@ def handle_login():
         if res.data:
             st.session_state.authenticated = True
             st.session_state.company_id = res.data[0]['company_id']
-            st.session_state.onboarding_required = not company_profile_exists(st.session_state.company_id)
-            st.session_state.view = "onboarding" if st.session_state.onboarding_required else "chat"
-            st.session_state.onboarding_step = 1
+            st.session_state.view = "chat"
             st.session_state.login_error = None
         else: st.session_state.login_error = "Invalid Code"
     except: st.session_state.login_error = "Connection Error"
 
 def login_page():
     if "login_error" not in st.session_state: st.session_state.login_error = None
-    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown("<br><br>", unsafe_allow_html=True)
     col1, col2, col3 = st.columns([1, 2, 1])
     with col2:
         st.markdown("""
         <div style="text-align: center; margin-bottom: 48px;">
-            <div style="font-family: 'Playfair Display', serif; font-size: 72px; font-weight: 800; color: #1A3C34;">Friday</div>
-            <h1 class="hero-title" style="font-size: 42px;">Your Intelligent<br><em>HR Companion</em></h1>
+            <div class="login-logo">Tony</div>
+            <p class="login-subtitle">Your Intelligent<br><em style="color: #06B6D4;">Technician Assistant</em></p>
         </div>
         """, unsafe_allow_html=True)
-        
+
         pw = st.text_input("Access Code", type="password", key="login_password")
         st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
         if st.button("Sign In", use_container_width=True, type="primary", on_click=handle_login):
             if st.session_state.authenticated: st.rerun()
-        
+
         if st.session_state.login_error: st.error(st.session_state.login_error)
 
-if not st.session_state.authenticated: login_page()
+
+# --- APP ENTRY ---
+if not st.session_state.authenticated:
+    login_page()
 else:
-    if st.session_state.onboarding_required:
-        onboarding_page()
-    else:
-        render_sidebar()
-        if st.session_state.view == "chat": chat_page()
-        elif st.session_state.view == "documents": documents_page()
+    render_sidebar()
+    if st.session_state.view == "chat": chat_page()
+    elif st.session_state.view == "documents": documents_page()

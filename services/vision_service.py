@@ -36,16 +36,18 @@ def _rate_limit_vision():
         time.sleep(sleep_time)
     _last_vision_call = time.time()
 
-# Default prompt optimized for HR document indexing
-VISION_PROMPT = """Analyze this image for a search index. Extract ALL of the following:
+# Default prompt optimized for technician equipment analysis
+VISION_PROMPT = """Analyze this image for a technician's equipment knowledge base. Extract ALL of the following:
 
 1. **TEXT**: Transcribe ALL visible text exactly as written (in any language)
-2. **COLOR CODES**: If this shows color-coded items (like uniforms, badges, zones), list each color with its meaning
-3. **LABELS**: Extract all labels, titles, headings, and captions
-4. **NUMBERS**: Include any ID numbers, codes, or reference numbers
-5. **ASSOCIATIONS**: If colors/symbols are associated with roles/actions/meanings, explicitly state: "[Color/Symbol] = [Meaning]"
+2. **EQUIPMENT**: Identify the type of equipment, machine, or component shown
+3. **MODEL/PART NUMBERS**: Extract any model numbers, serial numbers, part numbers, or reference codes
+4. **ERROR CODES**: If any error codes, warning lights, or status indicators are visible, list them
+5. **DAMAGE/WEAR**: Describe any visible damage, wear, corrosion, leaks, or abnormalities
+6. **LABELS & DIAGRAMS**: Extract all labels, arrows, callouts, and diagram annotations
+7. **SAFETY MARKERS**: Note any warning signs, hazard labels, or safety indicators
 
-Be specific and literal. Example: "Geel haarnetje = tester/nieuwe medewerker, Blauw = Productie-arbeider"
+Be specific and technical. Example: "Hydraulic pump model HP-400, serial S/N 2847-B, warning label shows max pressure 250 PSI, visible oil leak at gasket junction"
 """
 
 

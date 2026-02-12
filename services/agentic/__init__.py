@@ -1,5 +1,5 @@
 """
-Agentic module package for FRIDAY HR Assistant.
+Agentic module package for Tony Technician Assistant.
 Contains: caching, rate limiting, confidence scoring.
 """
 
